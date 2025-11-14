@@ -1,97 +1,84 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+Ridersone is a sample full‑stack React Native app with an Express + MongoDB backend that demonstrates a centralized ride booking experience across multiple providers (mock Uber/Ola). It uses MapQuest APIs for geocoding and map display, with centralized API key configuration.
 
-# Getting Started
+Key highlights
+- Centralized API keys with .env fallbacks (MapQuest and MongoDB)
+- Directories Users and Drivers (functional split in code) with flows: login/signup, booking, OTP verification, cancellation rules, and ride completion
+- Webhooks/endpoints to sync ride states with external platforms’ databases (mocked via external_bookings collection)
+- Logging to log_details.txt
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Quick start
+1) Install dependencies
+   npm install
 
-## Step 1: Start Metro
+2) Start the backend server (Express + MongoDB)
+   - Ensure you have access to MongoDB (Atlas default URI is preconfigured per the task). You can override via .env.
+   npm start
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+3) Start Metro and the RN app (mobile)
+   npm run metro
+   npm run android
+   # or
+   npm run ios
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+Environment variables (.env at project root)
+- MAPQUEST_API_KEY: MapQuest API key. Default fallback (for testing): 1kEXTPtRfpFlTaUI55gHXD0u4vfw2yVs
+- MONGODB_URI: MongoDB connection URI. Default fallback is prefilled with a sample Atlas URI
+- JWT_SECRET: Secret for signing JWT tokens (default: ridersone_dev_secret)
+- SERVER_BASE_URL: RN app can use this if needed to override server URL (default in app: http://localhost:4000)
 
-```sh
-# Using npm
-npm start
+Project layout
+- server/ (Express API)
+  - index.js: server entry
+  - lib/: config, db connector, logger, seed data
+  - models/: Users_data, driver_data, rides_data, otp_users, external_bookings
+  - routes/:
+    - auth: login/signup for users and drivers
+    - users: quotes, book, cancel, finalize, ride status
+    - drivers: available rides, accept, start (OTP), complete, cancel
+    - maps: MapQuest key and autosuggest proxy
+    - webhooks: receive status updates from other platforms
+    - external: simulate other platforms; list/update their bookings
+- src/ (React Native app)
+  - AppNavigator.tsx: minimal router and screens
+  - api.ts: axios client
+  - config.ts: server URL and fetch MapQuest key
 
-# OR using Yarn
-yarn start
-```
+Users flow (Directory: Users)
+1) Login/Signup with phone/password. Users are stored in collection Users_data
+2) Home: options to book a new ride
+3) Booking page: choose pickup and drop via MapQuest autosuggest (and static map preview). Quotes are shown per provider/type
+4) Book: creates ride in rides_data with active tag, generates rideNumber + OTP in otp_users
+5) Cancellation rules: Within 5 minutes if nearest driver >= 2km, else 2 minutes window; after window, raise cancellation applies 50rs penalty (stub)
+6) Ride status: shows driver details when accepted, OTP shown until start. Finalize ends ride and removes OTP
 
-## Step 2: Build and run your app
+Drivers flow (Directory: Drivers)
+1) Login/Signup as driver; driver_data collection stores driver profiles
+2) View active rides (pending/unassigned). Accept a ride
+3) Start ride after entering user’s OTP; complete or cancel (penalty stub)
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+Cross‑platform sync
+- When a ride is booked, an active record is written to external_bookings for both uber and ola to block booking elsewhere
+- Webhooks endpoint /api/webhooks/ride-status can receive updates from other platforms to keep statuses in sync
+- /api/external endpoints simulate other platforms databases for testing
 
-### Android
+MapQuest setup and usage
+- Client calls /api/maps/key to retrieve the key (centralized). If not configured, the fallback key is used
+- Autosuggest is proxied via /api/maps/autosuggest to avoid exposing keys in the app bundle
+- Static Map images are used for preview. You can extend to fully interactive maps using react-native-webview and MapQuest tiles if needed
 
-```sh
-# Using npm
-npm run android
+Dummy data and initial setup
+- On first server start, the DB seeds: two users, two drivers, and mock entries for external_bookings
+- Seed runs only once, tracked by seeds_state collection
 
-# OR using Yarn
-yarn android
-```
+Testing quickly
+- Start server (npm start) and the app (npm run metro then npm run android/ios)
+- Login with: user phone 9000010001, password password
+- Or driver phone 8000010001, password password
 
-### iOS
+Logs
+- Server appends to log_details.txt in repo root via server/lib/logger.js
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Notes
+- This repository uses simplified logic for pricing, ETA, and distance based on haversine formula; integrate real provider APIs as replacements where available
+- Payment penalties are stubs—replace with your payment gateway integration
+# major-native
